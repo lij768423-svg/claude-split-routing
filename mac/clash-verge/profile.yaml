@@ -1,0 +1,84 @@
+# 本地配置示例：两个出口，两跳到固定出口。claude-guard.js 会在它上面补 Claude 的出口组、规则和 DNS。
+mixed-port: 7897
+allow-lan: false
+mode: rule
+ipv6: false
+
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  ipv6: false
+  # 只有国内域名问国内 DoH，写成 IP 形式。其余域名的解析器由 claude-guard.js 设置。
+  nameserver-policy:
+    "geosite:cn":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+
+proxies:
+  # 中继：Mac 先连它
+  - name: relay
+    type: anytls
+    server: "@@RELAY_HOST@@"
+    port: @@RELAY_ANYTLS_PORT@@
+    password: "@@RELAY_ANYTLS_PASSWORD@@"
+    sni: "@@RELAY_SNI@@"
+    client-fingerprint: chrome
+    skip-cert-verify: false
+    udp: true
+    alpn: [h2, http/1.1]
+    # 丢包高的网络上，空闲会话多留一会儿，少重新握手
+    idle-session-check-interval: 30
+    idle-session-timeout: 300
+    min-idle-session: 4
+
+  # 固定出口：经中继拨到中继上的 SS 入站，再由中继转给真正的出口
+  - name: fixed-exit
+    type: ss
+    server: "@@RELAY_HOST@@"
+    port: @@RELAY_SS_PORT@@
+    cipher: 2022-blake3-aes-256-gcm
+    password: "@@RELAY_SS_PASSWORD@@"
+    dialer-proxy: Relay-Auto
+    udp: false
+
+  # 普通流量的出口
+  - name: main
+    type: anytls
+    server: "@@MAIN_HOST@@"
+    port: @@MAIN_PORT@@
+    password: "@@MAIN_PASSWORD@@"
+    sni: "@@MAIN_SNI@@"
+    client-fingerprint: chrome
+    skip-cert-verify: false
+    udp: true
+    alpn: [h2, http/1.1]
+
+proxy-groups:
+  # 到中继有几条路就按优先级都放进来。换路不换出口，对 Claude 来说 IP 不变。
+  - name: Relay-Auto
+    type: fallback
+    proxies: [relay]
+    url: https://www.gstatic.com/generate_204
+    interval: 60
+    timeout: 8000
+    max-failed-times: 2
+    lazy: false
+
+  - name: PROXY
+    type: select
+    proxies: [main, relay]
+
+rules:
+  - DOMAIN-SUFFIX,local,DIRECT
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,169.254.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+  - DOMAIN-SUFFIX,ts.net,DIRECT
+  # 你自己的分流规则写在这里
+  - GEOSITE,private,DIRECT
+  - GEOSITE,cn,DIRECT
+  - GEOIP,cn,DIRECT
+  - MATCH,PROXY

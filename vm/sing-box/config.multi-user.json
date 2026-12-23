@@ -1,0 +1,63 @@
+{
+  "log": { "level": "warn", "timestamp": true },
+  "dns": {
+    "servers": [
+      {
+        "type": "https",
+        "tag": "remote-dns",
+        "server": "1.1.1.1",
+        "server_port": 443,
+        "path": "/dns-query",
+        "detour": "fixed-exit"
+      }
+    ],
+    "final": "remote-dns",
+    "strategy": "ipv4_only"
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "interface_name": "singtun0",
+      "address": ["10.212.0.1/30"],
+      "mtu": 1400,
+      "auto_route": true,
+      "strict_route": true,
+      "route_exclude_address": ["@@VM_SUBNET@@"],
+      "stack": "mixed"
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "http",
+      "tag": "fixed-exit",
+      "server": "127.0.0.1",
+      "server_port": @@VM_EXIT_PORT@@,
+      "username": "@@VM_EXIT_USER@@",
+      "password": "@@VM_EXIT_PASSWORD@@"
+    },
+    {
+      "type": "http",
+      "tag": "main",
+      "server": "127.0.0.1",
+      "server_port": 19447
+    }
+  ],
+  "route": {
+    "rules": [
+      { "port": 53, "action": "hijack-dns" },
+      { "network": "udp", "action": "reject" },
+      { "user_id": [1001], "action": "sniff" },
+      {
+        "user_id": [1001],
+        "domain_suffix": ["anthropic.com", "claude.ai", "claude.com", "claudeusercontent.com"],
+        "domain_keyword": ["anthropic", "claude"],
+        "outbound": "fixed-exit"
+      },
+      { "user_id": [1001], "ip_cidr": ["160.79.104.0/21"], "outbound": "fixed-exit" },
+      { "user_id": [1001], "outbound": "main" }
+    ],
+    "final": "fixed-exit",
+    "default_interface": "lo"
+  }
+}

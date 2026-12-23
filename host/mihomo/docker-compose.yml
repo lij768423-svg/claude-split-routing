@@ -1,0 +1,17 @@
+services:
+  claude-exit-forward:
+    image: metacubex/mihomo:v1.19.32
+    container_name: claude-exit-forward
+    restart: unless-stopped
+    network_mode: host
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "2"}
+    volumes:
+      - state:/root/.config/mihomo
+      - ./config.yaml:/root/.config/mihomo/config.yaml:ro
+volumes:
+  state:

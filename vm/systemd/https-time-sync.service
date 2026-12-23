@@ -1,0 +1,8 @@
+[Unit]
+Description=Set the clock from HTTPS Date headers (NTP is blocked on this VM)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/https-time-sync

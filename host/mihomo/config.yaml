@@ -1,0 +1,70 @@
+# 宿主机上的转发：只听回环，给虚拟机一个带账号的 HTTP 入站，全部送到固定出口。
+allow-lan: false
+bind-address: 127.0.0.1
+mode: rule
+log-level: warning
+ipv6: false
+find-process-mode: "off"
+dns:
+  enable: false
+
+proxies:
+  - name: relay
+    type: anytls
+    server: "@@RELAY_HOST@@"
+    port: @@RELAY_ANYTLS_PORT@@
+    password: "@@RELAY_ANYTLS_PASSWORD@@"
+    sni: "@@RELAY_SNI@@"
+    client-fingerprint: chrome
+    skip-cert-verify: false
+    udp: true
+    alpn: [h2, http/1.1]
+  - name: fixed-exit
+    type: ss
+    server: "@@FIXED_EXIT_HOST@@"
+    port: @@FIXED_EXIT_PORT@@
+    cipher: 2022-blake3-aes-256-gcm
+    password: "@@FIXED_EXIT_PASSWORD@@"
+    dialer-proxy: relay
+    udp: false
+
+proxy-groups:
+  - name: Fixed-Exit
+    type: fallback
+    proxies: [fixed-exit]
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    timeout: 5000
+
+listeners:
+  - name: vm-exit
+    type: http
+    listen: 127.0.0.1
+    port: @@HOST_EXIT_PORT@@
+    users:
+      - username: "@@VM_EXIT_USER@@"
+        password: "@@VM_EXIT_PASSWORD@@"
+    rule: vm-exit
+
+# 主规则一律拒绝：流量只能从上面那个入站、按下面的子规则出去
+rules:
+  - MATCH,REJECT
+
+sub-rules:
+  vm-exit:
+    # 虚拟机不能借这个入站访问宿主机、局域网和 tailnet
+    - IP-CIDR,127.0.0.0/8,REJECT,no-resolve
+    - IP-CIDR,10.0.0.0/8,REJECT,no-resolve
+    - IP-CIDR,172.16.0.0/12,REJECT,no-resolve
+    - IP-CIDR,192.168.0.0/16,REJECT,no-resolve
+    - IP-CIDR,100.64.0.0/10,REJECT,no-resolve
+    - IP-CIDR,169.254.0.0/16,REJECT,no-resolve
+    - IP-CIDR,0.0.0.0/8,REJECT,no-resolve
+    - IP-CIDR,224.0.0.0/3,REJECT,no-resolve
+    - DOMAIN,localhost,REJECT
+    - DOMAIN-SUFFIX,ts.net,REJECT
+    - DOMAIN-SUFFIX,tailscale.com,REJECT
+    - DOMAIN-SUFFIX,local,REJECT
+    - DOMAIN-SUFFIX,lan,REJECT
+    - DOMAIN-SUFFIX,home.arpa,REJECT
+    - MATCH,Fixed-Exit

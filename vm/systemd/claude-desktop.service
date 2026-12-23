@@ -1,0 +1,20 @@
+[Unit]
+Description=Claude VM desktop (TigerVNC + XFCE, loopback only)
+After=network.target
+
+[Service]
+Type=simple
+User=@@VM_USER@@
+Group=@@VM_USER@@
+WorkingDirectory=/home/@@VM_USER@@
+Environment=HOME=/home/@@VM_USER@@
+Environment=USER=@@VM_USER@@
+Environment=LANG=en_US.UTF-8
+# 先用 vncpasswd 设密码。别改成 -SecurityTypes None，原因见 docs/remote-desktop.md
+ExecStart=/usr/bin/tigervncserver :1 -fg -localhost yes -SecurityTypes VncAuth -PasswordFile /home/@@VM_USER@@/.vnc/passwd -geometry 1600x1000 -depth 24 -xstartup /home/@@VM_USER@@/.vnc/xstartup
+ExecStop=-/usr/bin/tigervncserver -kill :1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

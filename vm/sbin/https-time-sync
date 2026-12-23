@@ -1,0 +1,35 @@
+#!/usr/bin/python3
+"""Set the clock from HTTPS Date headers.
+
+This VM's firewall drops outbound UDP, so NTP (systemd-timesyncd) never gets
+an answer and the clock drifts. HTTPS gets out, and every response carries
+the server's time to the second. Takes the median of a few sources and only
+steps the clock when it is off by more than a second.
+"""
+import email.utils, statistics, subprocess, sys, time, urllib.request
+
+SOURCES = ["https://www.google.com", "https://www.cloudflare.com", "https://api.anthropic.com", "https://www.apple.com"]
+offsets = []
+for url in SOURCES:
+    try:
+        t0 = time.time()
+        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=10) as r:
+            date = r.headers.get("Date")
+        t1 = time.time()
+    except Exception as e:  # an HTTP error still carries a Date header
+        date = getattr(e, "headers", None) and e.headers.get("Date")
+        t1 = time.time()
+    if not date:
+        continue
+    # Date is truncated to the second: on average the true time is 0.5 s later.
+    server = email.utils.parsedate_to_datetime(date).timestamp() + 0.5
+    offsets.append(server - (t0 + t1) / 2)
+
+if len(offsets) < 2:
+    sys.exit(f"https-time-sync: only {len(offsets)} source(s) answered, clock left alone")
+offset = statistics.median(offsets)
+if abs(offset) <= 1:
+    print(f"https-time-sync: clock is within {offset:+.1f}s, nothing to do")
+    sys.exit(0)
+subprocess.run(["date", "-s", f"@{time.time() + offset:.3f}"], check=True, stdout=subprocess.DEVNULL)
+print(f"https-time-sync: stepped clock by {offset:+.1f}s (sources: {', '.join(f'{o:+.1f}' for o in offsets)})")

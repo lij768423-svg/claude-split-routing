@@ -1,0 +1,5 @@
+#!/bin/sh
+unset SESSION_MANAGER
+unset DBUS_SESSION_BUS_ADDRESS
+export LANG=en_US.UTF-8
+exec dbus-run-session startxfce4

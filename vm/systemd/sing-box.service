@@ -1,0 +1,16 @@
+[Unit]
+Description=Fail-closed proxy tunnel
+Wants=network-online.target
+After=network-online.target nftables.service
+# 防火墙没起来就不启动隧道
+Requires=nftables.service
+
+[Service]
+ExecStartPre=/usr/local/bin/sing-box check -c /etc/sing-box/config.json
+ExecStart=/usr/local/bin/sing-box run -c /etc/sing-box/config.json
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

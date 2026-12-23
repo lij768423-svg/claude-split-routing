@@ -1,0 +1,12 @@
+[Unit]
+Description=SS-2022 bridge to the fixed exit
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/sing-box run -c /etc/sing-box/fixed-exit.json
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Deliver the fixed-exit proxy to the Claude VM (ssh -R, loopback on both ends)
+
+[Service]
+ExecStart=/usr/bin/ssh -NT -i %h/.ssh/id_ed25519_claude_vm -o IdentitiesOnly=yes -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=20 -o ServerAliveCountMax=3 -o ConnectTimeout=15 -R 127.0.0.1:@@VM_EXIT_PORT@@:127.0.0.1:@@HOST_EXIT_PORT@@ @@VM_USER@@@@@VM_IP@@
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

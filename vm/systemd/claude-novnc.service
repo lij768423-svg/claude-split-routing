@@ -1,0 +1,13 @@
+[Unit]
+Description=noVNC for the Claude VM desktop (loopback only)
+After=claude-desktop.service
+Requires=claude-desktop.service
+
+[Service]
+User=@@VM_USER@@
+ExecStart=/usr/bin/websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5901
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
