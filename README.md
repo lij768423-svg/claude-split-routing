@@ -89,3 +89,7 @@ MIHOMO="/Applications/Clash Verge.app/Contents/MacOS/verge-mihomo" python3 tests
 这里只管流量走哪条路，不涉及账号、设备标识、时区或浏览器指纹。请在 [Claude 支持的国家和地区](https://www.anthropic.com/legal/supported-regions)使用，并遵守 Anthropic 的服务条款。
 
 本项目与 Anthropic 无关。[MIT](LICENSE) 许可。
+
+## 友情链接
+
+- [LINUX DO](https://linux.do) — 新的理想型社区
